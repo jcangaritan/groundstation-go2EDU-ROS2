@@ -1,0 +1,39 @@
+# ⛛ [RTK CONFIG] ZED-F9P as RTK rover: receives RTCM3 from ntrip_client via /rtcm
+ublox_gps_node:
+  ros__parameters:
+    debug: 0
+    device: /dev/ttyACM0
+    frame_id: gps
+    rate: 1.0
+    nav_rate: 1
+
+    tmode3: 0
+    dgnss_mode: 3
+
+    # ⛛ [CONSTELLATIONS] Satellite constellations
+    gnss:
+      gps: true
+      glonass: true
+      galileo: true
+      beidou: true
+      qzss: false
+      sbas: false
+
+    # ⛛ [PROTOCOL] Uart - USB
+    uart1:
+      baudrate: 9600
+      in: 32
+      out: 0
+
+    inf: 
+      all: true
+
+    publish:
+      all: true
+      aid:
+        hui: false
+
+      nav:
+        posecef: false
+
+

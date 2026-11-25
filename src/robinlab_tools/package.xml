@@ -15,6 +15,11 @@
   <depend>rosbag2_cpp</depend>
   <depend>rosbag2_storage</depend>
 
+  <!-- Runtime dependencies -->
+  <exec_depend>rclcpy</exec_depend>
+  <exec_depend>ublox_msgs</exec_depend>
+  <exec_depend>rtcm_msgs</exec_depend>
+
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
 

@@ -30,4 +30,8 @@ ament_target_dependencies(gravity_alignment rclcpp sensor_msgs geometry_msgs tf2
 
 install(TARGETS gravity_alignment
 	DESTINATION lib/${PROJECT_NAME})
+
+install(PROGRAMS scripts/rtk_check.py
+	DESTINATION lib/${PROJECT_NAME}
+	RENAME rtk_check)
 ament_package()
