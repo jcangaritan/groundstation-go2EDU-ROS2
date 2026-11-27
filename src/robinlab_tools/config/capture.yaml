@@ -59,7 +59,7 @@ capture_supervisor:
       - /tf_static
       - /ublox_gps_node/navpvt
       - /ublox_gps_node/fix
-      - /ublox_gps_node/rxmrtcm
+      - /rxmrtcm
       - /rtcm
       - /lf/lowstate
       - /wirelesscontroller
