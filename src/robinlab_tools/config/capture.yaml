@@ -21,10 +21,10 @@ capture_supervisor:
     hold_s: 2.0
     release_gap_s: 0.3          # the remote only publishes while pressed: silence = released
     # index in this list = bit in WirelessController.keys (Unitree order). Verify once with debug_keys: true
-    bit_names: [R1, L1, START, SELECT, R2, L2, F1, F2, A, B, X, Y, UP, RIGHT, DOWN, LEFT]
-    start_key: UP
-    stop_key: DOWN
-    forbidden_keys: [R1, L1, R2, L2, START, SELECT]
+    bit_names: ['R1', 'L1', 'START', 'SELECT', 'R2', 'L2', 'F1', 'F2', 'A', 'B', 'X', 'Y', 'UP', 'RIGHT', 'DOWN', 'LEFT']
+    start_key: 'UP'
+    stop_key: 'DOWN'
+    forbidden_keys: ['R1', 'L1', 'R2', 'L2', 'START', 'SELECT']
     debug_keys: false
 
     # --- light (VUI head light) ---
