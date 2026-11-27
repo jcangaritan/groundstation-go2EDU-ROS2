@@ -85,6 +85,11 @@ RUN apt-get update && apt-get install -y \
 	geographiclib-tools \
 	&& rm -rf /var/lib/apt/lists/*
 
+# ⛛ [INSTALL] ROS2 BRIDGE
+RUN apt-get update && apt-get install -y \
+	ros-humble-rosbridge-suite \
+	&& rm -rf /var/lib/apt/lists/*
+
 # ⛛ [INSTALL] LINUX GSTREAMER (completo, con sinks gráficos y de audio)
 RUN apt-get update && apt-get install -y \
 	libgstreamer1.0-dev \

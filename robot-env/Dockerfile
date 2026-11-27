@@ -61,6 +61,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	ros-humble-iceoryx-posh \
 	&& rm -rf /var/lib/apt/lists/*
 
+# ⛛ [INSTALL] ROS2 ROSBRIDGE
+RUN apt-get update && apt-get install -y --no-install-recommends \
+	ros-humble-rosbridge-suite \
+	&& rm -rf /var/lib/apt/lists/*
+
 # ⛛ [INSTALL] ROS2 POINTCLOUD GEOMETRY [PCL]
 # perception-pcl es solo un metapaquete de pcl-ros + pcl-conversions + pcl-msgs.
 RUN apt-get update && apt-get install -y --no-install-recommends \

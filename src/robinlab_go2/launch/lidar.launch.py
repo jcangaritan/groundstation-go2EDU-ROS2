@@ -2,6 +2,7 @@
 
     ros2 launch robinlab_go2 lidar.launch.py
     ros2 launch robinlab_go2 lidar.launch.py t_fastlio:=90 fastlio_args:="config_file:=mid360.yaml"
+    ros2 launch robinlab_go2 lidar.launch.py fastlio:=false      # capture only: Livox + gravity, LIO offline
 
 Dependency chain (each arrow = "starts only when the previous one is proven ready"):
 
@@ -34,6 +35,7 @@ ARGS = {
     'imu_topic': ('/livox/imu', 'Livox IMU topic'),
     'lidar_topic': ('/livox/lidar', 'Livox point cloud topic'),
     'gravity_pkg': ('robinlab_tools', 'package that contains gravity_alignment'),
+    'fastlio': ('true', 'false: stop after gravity alignment (raw capture, run the LIO offline)'),
     'fastlio_args': ('', 'extra arguments for fast_lio mapping.launch.py (rviz:=false is always added)'),
     'odom_topic': ('/Odometry', 'FAST-LIO odometry topic'),
     't_livox': ('30', 'max seconds waiting for the Livox'),
@@ -62,8 +64,13 @@ def _build(context):
                                  name='fastlio', output='screen', emulate_tty=True, sigterm_timeout='10'),
              gate=C.gate(C.topic_has_data(c['odom_topic'], c['t_fastlio']))),
     ]
+    if c['fastlio'].lower() in ('false', '0', 'no'):
+        steps = steps[:2]
+        done = 'ready: Livox + gravity TF are up (FAST-LIO not started). You can move now.'
+    else:
+        done = 'ready: /Odometry is publishing. You can move now.'
     return ([LogInfo(msg='[lidar] Keep the robot standing and STILL until "[lidar] ready".')]
-            + C.chain('lidar', steps, c['settle'], 'ready: /Odometry is publishing. You can move now.'))
+            + C.chain('lidar', steps, c['settle'], done))
 
 
 def generate_launch_description():

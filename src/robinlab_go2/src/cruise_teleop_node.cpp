@@ -49,7 +49,7 @@ public:
 		ctrl_timer_ = create_wall_timer(std::chrono::duration<double>(1.0 / rate_hz_), [this]() { control(); });
 		last_ctrl_ns_ = nowNs();
 
-		RCLCPP_INFO(get_logger(), "[P0] CRUISE ready: A=ON B=OFF | %.2f m/s | %s -> %s 💡 \n",
+		RCLCPP_INFO(get_logger(), "[P0] CRUISE ready: Y=ON B=OFF | %.2f m/s | %s -> %s 💡 \n",
 			cp.vel, wireless_topic.c_str(), cmd_topic.c_str());
 	}
 
@@ -72,13 +72,13 @@ private:
 	{
 		if (!got_msg_) return;
 		const bool chord = ignore_chords_ && (go2rc::pressed(keys, Button::L2) || go2rc::pressed(keys, Button::R2));
-		const bool raw_a = go2rc::pressed(keys, Button::A), raw_b = go2rc::pressed(keys, Button::B);
+		const bool raw_a = go2rc::pressed(keys, Button::Y), raw_b = go2rc::pressed(keys, Button::B);
 		const int64_t t = nowNs();
 		const bool a = edge_a_.update(!chord && raw_a, t);
 		const bool b = edge_b_.update(!chord && raw_b, t);
 
 		if (debug_) {
-			if (raw_a && !prev_a_ && !a) RCLCPP_WARN(get_logger(), "[P4] A press IGNORED: %s ⚠ \n", chord ? "L2/R2 chord" : "edge detector locked");
+			if (raw_a && !prev_a_ && !a) RCLCPP_WARN(get_logger(), "[P4] Y press IGNORED: %s ⚠ \n", chord ? "L2/R2 chord" : "edge detector locked");
 			if (raw_b && !prev_b_ && !b) RCLCPP_WARN(get_logger(), "[P4] B press IGNORED: %s ⚠ \n", chord ? "L2/R2 chord" : "edge detector locked");
 		}
 		prev_a_ = raw_a; prev_b_ = raw_b;

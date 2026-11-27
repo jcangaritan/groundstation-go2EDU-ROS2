@@ -1,0 +1,103 @@
+# capture.yaml - configuration of capture_supervisor (field data capture without a laptop).
+#
+# Remote (Go2 EDU, AI sport mode):
+#   arrow UP   held 2 s  -> start capture   (IDLE -> STARTING -> RECORDING)
+#   arrow DOWN held 2 s  -> stop capture    (RECORDING -> STOPPING -> IDLE)
+#   Y short / B          -> cruise on / off (handled by cruise_teleop, not by the supervisor)
+#   L2 + B               -> Unitree damping (emergency). Untouched.
+#
+# VUI light (head light):
+#   IDLE       off
+#   STARTING   slow blink   -> keep the robot STANDING AND STILL (gravity alignment)
+#   RECORDING  on           -> you can walk
+#   STOPPING   slow blink
+#   ERROR      fast blink   -> something failed; everything was stopped. Look at session.log
+
+session:
+  root: /root/robinlab_ws/data/captures   # one folder per capture: <root>/<YYYYmmdd_HHMMSS>/
+  min_free_gb: 20.0                       # refuse to start below this free space
+  start_timeout_s: 120.0                  # max time for all critical sensors to report ready
+  bag_timeout_s: 20.0                     # max time for the bag file to appear
+  stop_settle_s: 2.0                      # zero velocity published this long before stopping the bag
+  error_hold_s: 15.0                      # how long the ERROR blink lasts before going back to IDLE
+
+remote:
+  topic: /wirelesscontroller
+  hold_s: 2.0               # how long UP / DOWN must be held
+  release_gap_s: 0.3        # the remote only publishes while pressed: silence longer than this = released
+  # Bit index of each key in WirelessController.keys (Unitree order). Verify with:  debug_keys: true
+  bits: {R1: 0, L1: 1, START: 2, SELECT: 3, R2: 4, L2: 5, F1: 6, F2: 7,
+         A: 8, B: 9, X: 10, Y: 11, UP: 12, RIGHT: 13, DOWN: 14, LEFT: 15}
+  start_key: UP
+  stop_key: DOWN
+  forbidden: [R1, L1, R2, L2, START, SELECT]   # any of these pressed -> the hold is cancelled
+  debug_keys: false         # true: log every keys value (to verify the bit table once)
+
+light:
+  topic: /api/vui/request   # unitree_api/msg/Request
+  api_id: 1005              # VUI SetBrightness (verify against your unitree_sdk2 vui_api.hpp)
+  parameter_key: brightness # JSON key: {"brightness": N}
+  on: 10
+  off: 0
+  slow_period_s: 1.0
+  fast_period_s: 0.25
+
+cmd_vel_topic: /cmd_vel     # zero Twist is published here before the bag is stopped
+
+# Processes. Started in this order inside each group; stopped in reverse.
+#   critical:   if it dies (or never becomes ready) -> ERROR, everything is stopped
+#   ready:      regex printed by the process when it is really ready (the launch files print
+#               "[tag] ready..."). Empty = considered ready as soon as it is running.
+sensors:
+  - name: gps
+    cmd: ros2 launch robinlab_go2 gps.launch.py
+    critical: false           # RTK needs internet; the capture is still useful without it
+    ready: ''
+  - name: lidar
+    cmd: ros2 launch robinlab_go2 lidar.launch.py fastlio:=false
+    critical: true
+    ready: '\[lidar\] ready:'
+  - name: camera
+    cmd: ros2 launch robinlab_go2 camera.launch.py
+    critical: true
+    ready: '\[camera\] ready:'
+  - name: thermal
+    cmd: ros2 run robinlab_tools jetson_thermal
+    critical: false
+    ready: ''
+
+bag:
+  storage: mcap
+  preset: fastwrite
+  topics:
+    # LIDAR (raw: the LIO is run offline)
+    - /livox/lidar
+    - /livox/imu
+    - /tf
+    - /tf_static
+    # GNSS
+    - /ublox_gps_node/navpvt
+    - /ublox_gps_node/fix
+    - /ublox_gps_node/rxmrtcm
+    - /rtcm
+    # ROBOT
+    - /lf/lowstate
+    - /jetson/thermal
+    - /wirelesscontroller
+    - /cmd_vel
+    # CAMERA
+    - /camera/camera/color/image_raw
+    - /camera/camera/color/camera_info
+    # LOG
+    - /rosout
+
+# Started after the bag is recording; stopped FIRST (before the bag).
+motion:
+  - name: cmd_vel_bridge
+    cmd: ros2 run robinlab_go2 cmd_vel_bridge --ros-args -p cmd_vel_topic:=/cmd_vel
+    critical: false
+    ready: ''
+  - name: cruise_teleop
+    cmd: ros2 run robinlab_go2 cruise_teleop --ros-args -p wireless_topic:=/wirelesscontroller -p cmd_vel_topic:=/cmd_vel -p cruise_vel:=0.6
+    critical: false
+    ready: ''
