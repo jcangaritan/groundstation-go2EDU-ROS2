@@ -1,103 +1,77 @@
-# capture.yaml - configuration of capture_supervisor (field data capture without a laptop).
+# capture.yaml - parameters of capture_supervisor (C++).
+#   ros2 run robinlab_tools capture_supervisor --ros-args --params-file capture.yaml
 #
 # Remote (Go2 EDU, AI sport mode):
-#   arrow UP   held 2 s  -> start capture   (IDLE -> STARTING -> RECORDING)
-#   arrow DOWN held 2 s  -> stop capture    (RECORDING -> STOPPING -> IDLE)
-#   Y short / B          -> cruise on / off (handled by cruise_teleop, not by the supervisor)
-#   L2 + B               -> Unitree damping (emergency). Untouched.
-#
-# VUI light (head light):
-#   IDLE       off
-#   STARTING   slow blink   -> keep the robot STANDING AND STILL (gravity alignment)
-#   RECORDING  on           -> you can walk
-#   STOPPING   slow blink
-#   ERROR      fast blink   -> something failed; everything was stopped. Look at session.log
+#   UP held 2 s    -> start capture        DOWN held 2 s -> stop capture
+#   Y / B          -> cruise on / off (cruise_teleop)
+#   L2 + B         -> Unitree damping (emergency), untouched
+# VUI light: off = IDLE | slow blink = STARTING/STOPPING (keep the robot STILL) | on = RECORDING | fast blink = ERROR
+capture_supervisor:
+  ros__parameters:
+    # --- session ---
+    session_root: /root/robinlab_ws/data/captures   # one folder per capture: <root>/<YYYYmmdd_HHMMSS>/
+    min_free_gb: 20.0
+    start_timeout_s: 120.0
+    bag_timeout_s: 20.0
+    stop_settle_s: 2.0          # zero Twist published this long before the bridge and the bag are stopped
+    error_hold_s: 15.0
 
-session:
-  root: /root/robinlab_ws/data/captures   # one folder per capture: <root>/<YYYYmmdd_HHMMSS>/
-  min_free_gb: 20.0                       # refuse to start below this free space
-  start_timeout_s: 120.0                  # max time for all critical sensors to report ready
-  bag_timeout_s: 20.0                     # max time for the bag file to appear
-  stop_settle_s: 2.0                      # zero velocity published this long before stopping the bag
-  error_hold_s: 15.0                      # how long the ERROR blink lasts before going back to IDLE
+    # --- remote ---
+    remote_topic: /wirelesscontroller
+    hold_s: 2.0
+    release_gap_s: 0.3          # the remote only publishes while pressed: silence = released
+    # index in this list = bit in WirelessController.keys (Unitree order). Verify once with debug_keys: true
+    bit_names: [R1, L1, START, SELECT, R2, L2, F1, F2, A, B, X, Y, UP, RIGHT, DOWN, LEFT]
+    start_key: UP
+    stop_key: DOWN
+    forbidden_keys: [R1, L1, R2, L2, START, SELECT]
+    debug_keys: false
 
-remote:
-  topic: /wirelesscontroller
-  hold_s: 2.0               # how long UP / DOWN must be held
-  release_gap_s: 0.3        # the remote only publishes while pressed: silence longer than this = released
-  # Bit index of each key in WirelessController.keys (Unitree order). Verify with:  debug_keys: true
-  bits: {R1: 0, L1: 1, START: 2, SELECT: 3, R2: 4, L2: 5, F1: 6, F2: 7,
-         A: 8, B: 9, X: 10, Y: 11, UP: 12, RIGHT: 13, DOWN: 14, LEFT: 15}
-  start_key: UP
-  stop_key: DOWN
-  forbidden: [R1, L1, R2, L2, START, SELECT]   # any of these pressed -> the hold is cancelled
-  debug_keys: false         # true: log every keys value (to verify the bit table once)
+    # --- light (VUI head light) ---
+    light_topic: /api/vui/request
+    light_api_id: 1005          # VUI SetBrightness: check vui_api.hpp of your unitree_sdk2
+    light_parameter_key: brightness
+    light_on: 10
+    light_off: 0
+    slow_period_s: 1.0
+    fast_period_s: 0.25
 
-light:
-  topic: /api/vui/request   # unitree_api/msg/Request
-  api_id: 1005              # VUI SetBrightness (verify against your unitree_sdk2 vui_api.hpp)
-  parameter_key: brightness # JSON key: {"brightness": N}
-  on: 10
-  off: 0
-  slow_period_s: 1.0
-  fast_period_s: 0.25
+    cmd_vel_topic: /cmd_vel
 
-cmd_vel_topic: /cmd_vel     # zero Twist is published here before the bag is stopped
+    # --- sensors: started in parallel, waited in this order, stopped in reverse ---
+    #   critical: if it dies or never becomes ready -> ERROR (everything stopped)
+    #   ready:    regex printed when really ready ("" = ready as soon as it runs)
+    sensor_names:    [gps, lidar, camera]
+    sensor_cmds:
+      - ros2 launch robinlab_go2 gps.launch.py
+      - ros2 launch robinlab_go2 lidar.launch.py fastlio:=false
+      - ros2 launch robinlab_go2 camera.launch.py
+    sensor_critical: [false, true, true]
+    sensor_ready:    ['', '\[lidar\] ready:', '\[camera\] ready:']
 
-# Processes. Started in this order inside each group; stopped in reverse.
-#   critical:   if it dies (or never becomes ready) -> ERROR, everything is stopped
-#   ready:      regex printed by the process when it is really ready (the launch files print
-#               "[tag] ready..."). Empty = considered ready as soon as it is running.
-sensors:
-  - name: gps
-    cmd: ros2 launch robinlab_go2 gps.launch.py
-    critical: false           # RTK needs internet; the capture is still useful without it
-    ready: ''
-  - name: lidar
-    cmd: ros2 launch robinlab_go2 lidar.launch.py fastlio:=false
-    critical: true
-    ready: '\[lidar\] ready:'
-  - name: camera
-    cmd: ros2 launch robinlab_go2 camera.launch.py
-    critical: true
-    ready: '\[camera\] ready:'
-  - name: thermal
-    cmd: ros2 run robinlab_tools jetson_thermal
-    critical: false
-    ready: ''
+    # --- bag ---
+    bag_storage: mcap
+    bag_preset: fastwrite
+    bag_topics:
+      - /livox/lidar
+      - /livox/imu
+      - /tf
+      - /tf_static
+      - /ublox_gps_node/navpvt
+      - /ublox_gps_node/fix
+      - /ublox_gps_node/rxmrtcm
+      - /rtcm
+      - /lf/lowstate
+      - /wirelesscontroller
+      - /cmd_vel
+      - /camera/camera/color/image_raw
+      - /camera/camera/color/camera_info
+      - /rosout
 
-bag:
-  storage: mcap
-  preset: fastwrite
-  topics:
-    # LIDAR (raw: the LIO is run offline)
-    - /livox/lidar
-    - /livox/imu
-    - /tf
-    - /tf_static
-    # GNSS
-    - /ublox_gps_node/navpvt
-    - /ublox_gps_node/fix
-    - /ublox_gps_node/rxmrtcm
-    - /rtcm
-    # ROBOT
-    - /lf/lowstate
-    - /jetson/thermal
-    - /wirelesscontroller
-    - /cmd_vel
-    # CAMERA
-    - /camera/camera/color/image_raw
-    - /camera/camera/color/camera_info
-    # LOG
-    - /rosout
-
-# Started after the bag is recording; stopped FIRST (before the bag).
-motion:
-  - name: cmd_vel_bridge
-    cmd: ros2 run robinlab_go2 cmd_vel_bridge --ros-args -p cmd_vel_topic:=/cmd_vel
-    critical: false
-    ready: ''
-  - name: cruise_teleop
-    cmd: ros2 run robinlab_go2 cruise_teleop --ros-args -p wireless_topic:=/wirelesscontroller -p cmd_vel_topic:=/cmd_vel -p cruise_vel:=0.6
-    critical: false
-    ready: ''
+    # --- motion: started after the bag; the LAST one is stopped first, then zero Twist, then the rest ---
+    motion_names:    [cmd_vel_bridge, cruise_teleop]
+    motion_cmds:
+      - ros2 run robinlab_go2 cmd_vel_bridge --ros-args -p cmd_vel_topic:=/cmd_vel
+      - ros2 run robinlab_go2 cruise_teleop --ros-args -p wireless_topic:=/wirelesscontroller -p cmd_vel_topic:=/cmd_vel -p cruise_vel:=0.6
+    motion_critical: [false, false]
+    motion_ready:    ['', '']
