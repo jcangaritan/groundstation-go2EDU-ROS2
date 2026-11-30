@@ -44,7 +44,7 @@ capture_supervisor:
     sensor_names:    [gps, lidar, camera]
     sensor_cmds:
       - ros2 launch robinlab_go2 gps.launch.py
-      - ros2 launch robinlab_go2 lidar.launch.py fastlio:=false
+      - ros2 launch robinlab_go2 lidar.launch.py fastlio:=true
       - ros2 launch robinlab_go2 camera.launch.py
     sensor_critical: [false, true, true]
     sensor_ready:    ['', '\[lidar\] ready:', '\[camera\] ready:']
@@ -55,6 +55,7 @@ capture_supervisor:
     bag_topics:
       - /livox/lidar
       - /livox/imu
+      - /Odometry
       - /tf
       - /tf_static
       - /ublox_gps_node/navpvt
