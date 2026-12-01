@@ -47,6 +47,9 @@ x-volumes: &ws-volumes
   - ${HOME}/robinlab_config:/root/env_config
   # realsense
   - /dev/bus/usb:/dev/bus/usb
+  # Livox diagnostic
+  - ${HOME}/workspaces/livox_health/tools/livox_diag:/opt/livox_diag
+  - ${HOME}/workspaces/livox_health/livox_diag_data:/data/livox_diag
 
 x-common: &common
   network_mode: host
