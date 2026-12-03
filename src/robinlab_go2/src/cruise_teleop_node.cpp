@@ -30,7 +30,7 @@ public:
 		debug_         = declare_parameter<bool>("debug", true);
 
 		tele::CruiseParams cp;
-		cp.vel        = declare_parameter<double>("cruise_vel", 0.65);
+		cp.vel        = declare_parameter<double>("cruise_vel", 0.55);
 		cp.ramp.accel = declare_parameter<double>("ramp_accel", 0.4);
 		cp.ramp.decel = declare_parameter<double>("ramp_decel", 0.4);
 		cp.zero_tail  = declare_parameter<int>("zero_tail_ticks", 5);
