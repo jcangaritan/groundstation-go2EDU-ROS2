@@ -1,4 +1,6 @@
-// cruise_teleop_node.cpp - CAPA ROS FINA: mando Go2 -> eventos A/B -> CruiseController -> /cmd_vel.
+// cruise_teleop_node.cpp - CAPA ROS FINA: mando Go2 -> eventos Y/B/→/← -> CruiseController | TurnController -> /cmd_vel.
+// Cruise y giro son EXCLUYENTES: las flechas solo giran con el cruise parado del todo, y durante un giro
+// Y se ignora. B siempre manda: para el cruise y cancela el giro.
 // Toda la lógica vive en include/*.hpp (probada sin ROS). Aquí solo hay cableado.
 // Nodo de un solo hilo (executor por defecto): los callbacks nunca se solapan -> sin mutex.
 #include <algorithm>
@@ -12,11 +14,16 @@
 #include "button_edge.hpp"
 #include "cruise_controller.hpp"
 #include "go2_rc.hpp"
+#include "turn_controller.hpp"
 
 using namespace std::chrono_literals;
 using go2rc::Button;
 using RosTwistT    = geometry_msgs::msg::Twist;
 using UnitreeWireT = unitree_go::msg::WirelessController;
+
+// Bits de WirelessController.keys (orden Unitree): RIGHT = 13, LEFT = 15.
+constexpr uint32_t kKeyRight = 1u << 13;
+constexpr uint32_t kKeyLeft  = 1u << 15;
 
 class CruiseTeleop : public rclcpp::Node
 {
@@ -36,11 +43,22 @@ public:
 		cp.zero_tail  = declare_parameter<int>("zero_tail_ticks", 5);
 		ctrl_ = tele::CruiseController(cp);
 
+		tele::TurnParams tp;
+		tp.rate      = declare_parameter<double>("turn_rate", 0.4);            // rad/s, pico (<= max_wz del bridge)
+		tp.accel     = declare_parameter<double>("turn_accel", 0.4);           // rad/s^2, rampa de subida
+		tp.decel     = declare_parameter<double>("turn_decel", 0.4);           // rad/s^2, rampa de bajada y de B
+		tp.angle     = declare_parameter<double>("turn_angle_deg", 90.0) * M_PI / 180.0;
+		tp.scale     = declare_parameter<double>("turn_scale", 1.0);           // calibración: >1 si se queda corto
+		tp.zero_tail = declare_parameter<int>("turn_zero_tail_ticks", 5);
+		turn_ = tele::TurnController(tp);
+
 		btn::EdgeParams ep;
 		ep.release_ns = static_cast<int64_t>(declare_parameter<double>("release_ms", 40.0) * 1e6);
 		ep.lockout_ns = static_cast<int64_t>(declare_parameter<double>("lockout_ms", 200.0) * 1e6);
 		edge_a_ = btn::EdgeDetector(ep);
 		edge_b_ = btn::EdgeDetector(ep);
+		edge_r_ = btn::EdgeDetector(ep);
+		edge_l_ = btn::EdgeDetector(ep);
 
 		pub_ = create_publisher<RosTwistT>(cmd_topic, 10);
 		sub_ = create_subscription<UnitreeWireT>(wireless_topic, rclcpp::SensorDataQoS(),
@@ -49,8 +67,8 @@ public:
 		ctrl_timer_ = create_wall_timer(std::chrono::duration<double>(1.0 / rate_hz_), [this]() { control(); });
 		last_ctrl_ns_ = nowNs();
 
-		RCLCPP_INFO(get_logger(), "[P0] CRUISE ready: Y=ON B=OFF | %.2f m/s | %s -> %s 💡 \n",
-			cp.vel, wireless_topic.c_str(), cmd_topic.c_str());
+		RCLCPP_INFO(get_logger(), "[P0] CRUISE ready: Y=ON B=OFF | %.2f m/s | RIGHT/LEFT = turn %.0f deg CW/CCW, peak %.2f rad/s, %.1f s | %s -> %s 💡 \n",
+			cp.vel, tp.angle * 180.0 / M_PI, turn_.peak_rate(), turn_.duration(), wireless_topic.c_str(), cmd_topic.c_str());
 	}
 
 private:
@@ -74,8 +92,11 @@ private:
 		const bool chord = ignore_chords_ && (go2rc::pressed(keys, Button::L2) || go2rc::pressed(keys, Button::R2));
 		const bool raw_a = go2rc::pressed(keys, Button::Y), raw_b = go2rc::pressed(keys, Button::B);
 		const int64_t t = nowNs();
+		const bool raw_r = (keys & kKeyRight) != 0, raw_l = (keys & kKeyLeft) != 0;
 		const bool a = edge_a_.update(!chord && raw_a, t);
 		const bool b = edge_b_.update(!chord && raw_b, t);
+		const bool r = edge_r_.update(!chord && raw_r, t);
+		const bool l = edge_l_.update(!chord && raw_l, t);
 
 		if (debug_) {
 			if (raw_a && !prev_a_ && !a) RCLCPP_WARN(get_logger(), "[P4] Y press IGNORED: %s ⚠ \n", chord ? "L2/R2 chord" : "edge detector locked");
@@ -83,8 +104,22 @@ private:
 		}
 		prev_a_ = raw_a; prev_b_ = raw_b;
 
-		if (b)      { if (ctrl_.enabled())  RCLCPP_INFO(get_logger(), "[P0] Machine State -> STOP 🛑 \n"); ctrl_.handle(tele::CruiseEvent::Stop); }
+		if (b) {                                       // B siempre gana: para cruise y giro
+			if (ctrl_.enabled() || turn_.turning()) RCLCPP_INFO(get_logger(), "[P0] Machine State -> STOP 🛑 \n");
+			ctrl_.handle(tele::CruiseEvent::Stop);
+			turn_.cancel();
+		}
+		else if (turn_.active()) {                     // excluyentes: durante el giro no se acepta nada más
+			if (a || r || l) RCLCPP_WARN(get_logger(), "[P4] %s IGNORED: turn in progress (B cancels it) ⚠ \n", a ? "Y" : "Arrow");
+		}
 		else if (a) { if (!ctrl_.enabled()) RCLCPP_INFO(get_logger(), "[P0] Machine State -> CRUISE ⚡ \n");  ctrl_.handle(tele::CruiseEvent::Start); }
+		else if (r || l) {
+			if (ctrl_.enabled() || cruise_busy_) {
+				RCLCPP_WARN(get_logger(), "[P4] Arrow IGNORED: cruise active or still ramping down (press B and wait) ⚠ \n");
+			} else if (turn_.start(r ? tele::TurnDir::CW : tele::TurnDir::CCW)) {
+				RCLCPP_INFO(get_logger(), "[P0] Machine State -> TURN %s %s \n", r ? "CW" : "CCW", r ? "↻" : "↺");
+			}
+		}
 	}
 
 	void control()
@@ -93,17 +128,28 @@ private:
 		const double dt = std::clamp((t - last_ctrl_ns_) * 1e-9, 0.0, 0.2);   // dt medido, acotado
 		last_ctrl_ns_ = t;
 		const auto out = ctrl_.update(dt);
+		cruise_busy_ = out.publish;                    // true mientras el cruise rampa o manda su cola de ceros
+		if (turn_.active()) {                          // excluyentes: solo uno publica
+			const bool was_turning = turn_.turning();
+			const auto to = turn_.update(dt);
+			if (was_turning && !turn_.turning()) RCLCPP_INFO(get_logger(), "[P0] Machine State -> TURN DONE ✅ \n");
+			if (!to.publish) return;
+			RosTwistT m; m.angular.z = to.wz;
+			pub_->publish(m);
+			return;
+		}
 		if (!out.publish) return;
 		RosTwistT m; m.linear.x = out.vx;
 		pub_->publish(m);
 	}
 
 	double rate_hz_;
-	bool ignore_chords_, debug_, got_msg_ = false, prev_a_ = false, prev_b_ = false;
+	bool ignore_chords_, debug_, got_msg_ = false, prev_a_ = false, prev_b_ = false, cruise_busy_ = false;
 	uint32_t last_keys_ = 0;
 	int64_t last_msg_ns_ = 0, last_ctrl_ns_ = 0;
-	btn::EdgeDetector edge_a_, edge_b_;
+	btn::EdgeDetector edge_a_, edge_b_, edge_r_, edge_l_;
 	tele::CruiseController ctrl_;
+	tele::TurnController turn_;
 	rclcpp::Publisher<RosTwistT>::SharedPtr pub_;
 	rclcpp::Subscription<UnitreeWireT>::SharedPtr sub_;
 	rclcpp::TimerBase::SharedPtr feed_timer_, ctrl_timer_;
@@ -116,4 +162,3 @@ int main(int argc, char** argv)
 	rclcpp::shutdown();
 	return 0;
 }
-

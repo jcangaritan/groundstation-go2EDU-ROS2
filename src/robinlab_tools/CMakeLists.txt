@@ -19,6 +19,7 @@ find_package(Sophus REQUIRED)
 find_package(unitree_api REQUIRED)
 find_package(unitree_go REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(ublox_msgs REQUIRED)
 
 add_executable(convert_bag src/convert_bag.cpp)
 ament_target_dependencies(convert_bag rclcpp sensor_msgs livox_ros_driver2 rosbag2_cpp rosbag2_storage)
@@ -45,5 +46,12 @@ target_compile_features(capture_supervisor PUBLIC cxx_std_17)
 ament_target_dependencies(capture_supervisor rclcpp geometry_msgs unitree_api unitree_go)
 install(TARGETS capture_supervisor DESTINATION lib/${PROJECT_NAME})
 install(FILES config/capture.yaml DESTINATION share/${PROJECT_NAME}/config)
+
+# ⛛ GNSS FIX
+add_executable(gnss_fix_light src/gnss_fix_light.cpp)
+target_compile_features(gnss_fix_light PUBLIC cxx_std_17)
+ament_target_dependencies(gnss_fix_light rclcpp ublox_msgs unitree_api)
+install(TARGETS gnss_fix_light
+	DESTINATION lib/${PROJECT_NAME})
 
 ament_package()
