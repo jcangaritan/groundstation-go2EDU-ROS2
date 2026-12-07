@@ -41,15 +41,15 @@ public:
 
 		tele::CruiseParams cp;
 		cp.vel        = declare_parameter<double>("cruise_vel", 0.55);
-		cp.ramp.accel = declare_parameter<double>("ramp_accel", 0.4);
-		cp.ramp.decel = declare_parameter<double>("ramp_decel", 0.4);
+		cp.ramp.accel = declare_parameter<double>("ramp_accel", 0.3);
+		cp.ramp.decel = declare_parameter<double>("ramp_decel", 0.3);
 		cp.zero_tail  = declare_parameter<int>("zero_tail_ticks", 5);
 		ctrl_ = tele::CruiseController(cp);
 
 		tele::TurnParams tp;
-		tp.rate      = declare_parameter<double>("turn_rate", 0.35);           // rad/s, pico (~20 deg/s; <= max_wz del bridge)
-		tp.accel     = declare_parameter<double>("turn_accel", 0.4);           // rad/s^2, rampa de subida
-		tp.decel     = declare_parameter<double>("turn_decel", 0.4);           // rad/s^2, rampa de bajada y de B
+		tp.rate      = declare_parameter<double>("turn_rate", 0.45);           // rad/s, pico (~20 deg/s; <= max_wz del bridge)
+		tp.accel     = declare_parameter<double>("turn_accel", 0.8);           // rad/s^2, rampa de subida
+		tp.decel     = declare_parameter<double>("turn_decel", 0.8);           // rad/s^2, rampa de bajada y de B
 		tp.angle     = declare_parameter<double>("turn_angle_deg", 90.0) * M_PI / 180.0;
 		tp.scale     = declare_parameter<double>("turn_scale", 1.0);           // calibración: >1 si se queda corto
 		tp.zero_tail = declare_parameter<int>("turn_zero_tail_ticks", 5);
@@ -57,7 +57,7 @@ public:
 
 		// ⚙ ARC TURN: girar sin parar el avance (evita pivotes puros, que castigan a FAST-LIO2)
 		arc_turns_ = declare_parameter<bool>("arc_turns", true);
-		turn_vel_  = declare_parameter<double>("turn_vel", 0.4);               // m/s durante el pico del giro (radio ~ turn_vel/turn_rate)
+		turn_vel_  = declare_parameter<double>("turn_vel", 0.25);               // m/s durante el pico del giro (radio ~ turn_vel/turn_rate)
 		turn_vel_  = std::min(turn_vel_, cp.vel);
 
 		btn::EdgeParams ep;
