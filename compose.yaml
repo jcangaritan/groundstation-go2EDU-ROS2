@@ -39,7 +39,23 @@ x-volumes: &ws-volumes
   - ${HOME}/workspaces/unitree_ws/src/unitree_ros2:/root/unitree_ws/src/unitree_ros2
   - ${HOME}/workspaces/unitree_ws/build_unitree:/root/unitree_ws/build
   - ${HOME}/workspaces/unitree_ws/install_unitree:/root/unitree_ws/install
-  # geospatial_ws (este repo)
+  # pointlio_ws
+  - ${HOME}/workspaces/pointlio_ws/Point-LIO:/root/pointlio_ws/src/Point-LIO
+  - ${HOME}/workspaces/pointlio_ws/build_plio:/root/pointlio_ws/build
+  - ${HOME}/workspaces/pointlio_ws/install_plio:/root/pointlio_ws/install
+  # ellipse_ws
+  - ${HOME}/workspaces/ellipse_ws/src/ellipselio:/root/ellipse_ws/src/ellipselio
+  - ${HOME}/workspaces/ellipse_ws/build_ellipse:/root/ellipse_ws/build
+  - ${HOME}/workspaces/ellipse_ws/install_ellipse:/root/ellipse_ws/install 
+  # rkolio_ws
+  - ${HOME}/workspaces/rkolio_ws/src/rko_lio:/root/rkolio_ws/src/rko_lio
+  - ${HOME}/workspaces/rkolio_ws/build_rko:/root/rkolio_ws/build
+  - ${HOME}/workspaces/rkolio_ws/install_rko:/root/rkolio_ws/install
+  # geospatial_ws
+  - ${HOME}/workspaces/geospatial_ws:/root/geospatial_ws
+  - ${HOME}/workspaces/geospatial_ws/build_geo:/root/geospatial_ws/build
+  - ${HOME}/workspaces/geospatial_ws/install_geo:/root/geospatial_ws/install
+  # robinlab_ws (este repo)
   - .:/root/robinlab_ws
   - ./build_docker:/root/robinlab_ws/build
   - ./install_docker:/root/robinlab_ws/install
