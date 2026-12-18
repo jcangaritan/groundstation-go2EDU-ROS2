@@ -55,6 +55,7 @@ x-volumes: &ws-volumes
   - ${HOME}/workspaces/geospatial_ws/src:/root/geospatial_ws/src
   - ${HOME}/workspaces/geospatial_ws/build_geo:/root/geospatial_ws/build
   - ${HOME}/workspaces/geospatial_ws/install_geo:/root/geospatial_ws/install
+  - ${HOME}/workspaces/geospatial_ws/mission:/root/geospatial_ws/mission
   # robinlab_ws (este repo)
   - .:/root/robinlab_ws
   - ./build_docker:/root/robinlab_ws/build
