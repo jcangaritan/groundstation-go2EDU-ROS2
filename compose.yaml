@@ -52,7 +52,7 @@ x-volumes: &ws-volumes
   - ${HOME}/workspaces/rkolio_ws/build_rko:/root/rkolio_ws/build
   - ${HOME}/workspaces/rkolio_ws/install_rko:/root/rkolio_ws/install
   # geospatial_ws
-  - ${HOME}/workspaces/geospatial_ws:/root/geospatial_ws
+  - ${HOME}/workspaces/geospatial_ws/src:/root/geospatial_ws/src
   - ${HOME}/workspaces/geospatial_ws/build_geo:/root/geospatial_ws/build
   - ${HOME}/workspaces/geospatial_ws/install_geo:/root/geospatial_ws/install
   # robinlab_ws (este repo)
