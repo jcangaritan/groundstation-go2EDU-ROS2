@@ -37,6 +37,7 @@ RUN apt-get update && apt-get install -y \
 	python3-colcon-common-extensions \
 	libeigen3-dev \
 	libyaml-cpp-dev \
+	libomp-dev \
 	libasio-dev \
 	libboost-all-dev \
 	libapr1-dev \
@@ -150,7 +151,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	&& cmake --install /tmp/Sophus/build \
 	&& rm -rf /tmp/Sophus /var/lib/apt/lists/*
 
-
+# [INSTALL] GICP - ICP TECHNIQUE
+RUN git clone --depth 1 https://github.com/koide3/small_gicp.git /tmp/small_gicp \
+	&& cmake -S /tmp/small_gicp -B /tmp/small_gicp/build \
+	-DCMAKE_BUILD_TYPE=Release \
+	-DBUILD_WITH_OPENMP=ON \
+	&& cmake --build /tmp/small_gicp/build -j"$(nproc)" \
+	&& cmake --install /tmp/small_gicp/build \
+	&& ldconfig \
+	&& rm -rf /tmp/small_gicp
 
 # ▶ [SETUP] CONFIGURE LIBRARY PATH
 ENV LD_LIBRARY_PATH=/opt/ros/humble/lib:/usr/local/lib:${LD_LIBRARY_PATH:-}

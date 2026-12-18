@@ -43,6 +43,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	libeigen3-dev \
 	nlohmann-json3-dev \
 	libyaml-cpp-dev \
+	libomp-dev \
 	libasio-dev \
 	libboost-all-dev \
 	libapr1-dev \
@@ -164,6 +165,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	-DBUILD_SOPHUS_PYTHON_BINDINGS=OFF \
 	&& cmake --install /tmp/Sophus/build \
 	&& rm -rf /tmp/Sophus /var/lib/apt/lists/*
+
+# [INSTALL] GICP - ICP
+RUN git clone --depth 1 https://github.com/koide3/small_gicp.git /tmp/small_gicp \
+	&& cmake -S /tmp/small_gicp -B /tmp/small_gicp/build \
+	-DCMAKE_BUILD_TYPE=Release \
+	-DBUILD_WITH_OPENMP=ON \
+	&& cmake --build /tmp/small_gicp/build -j"$(nproc)" \
+	&& cmake --install /tmp/small_gicp/build \
+	&& ldconfig \
+	&& rm -rf /tmp/small_gicp
 
 # ⚠ [DOWNLOAD & INSTALL] UNITREE SDK2 (desactivado)
 #RUN git clone https://github.com/jcangaritan/unitree_sdk2.git /tmp/unitree_sdk2 && \
